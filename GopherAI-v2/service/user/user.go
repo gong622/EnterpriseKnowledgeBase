@@ -4,7 +4,7 @@ import (
 	"GopherAI/common/code"
 	myemail "GopherAI/common/email"
 	myredis "GopherAI/common/redis"
-	"GopherAI/dao/user"
+	daoUser "GopherAI/dao/user"
 	"GopherAI/model"
 	"GopherAI/utils"
 	"GopherAI/utils/myjwt"
@@ -14,7 +14,7 @@ func Login(username, password string) (string, code.Code) {
 	var userInformation *model.User
 	var ok bool
 	//1:判断用户是否存在
-	if ok, userInformation = user.IsExistUser(username); !ok {
+	if ok, userInformation = daoUser.IsExistUser(username); !ok {
 
 		return "", code.CodeUserNotExist
 	}
@@ -37,7 +37,7 @@ func Register(email, password, captcha string) (string, code.Code) {
 	var userInformation *model.User
 
 	//1:先判断用户是否已经存在了
-	if ok, _ := user.IsExistUser(email); ok {
+	if ok, _ := daoUser.IsExistUser(email); ok {
 		return "", code.CodeUserExist
 	}
 
@@ -50,12 +50,12 @@ func Register(email, password, captcha string) (string, code.Code) {
 	username := utils.GetRandomNumbers(11)
 
 	//4：注册到数据库中
-	if userInformation, ok = user.Register(username, email, password); !ok {
+	if userInformation, ok = daoUser.Register(username, email, password); !ok {
 		return "", code.CodeServerBusy
 	}
 
 	//5：将账号一并发送到对应邮箱上去，后续需要账号登录
-	if err := myemail.SendCaptcha(email, username, user.UserNameMsg); err != nil {
+	if err := myemail.SendCaptcha(email, username, daoUser.UserNameMsg); err != nil {
 		return "", code.CodeServerBusy
 	}
 
@@ -86,4 +86,21 @@ func SendCaptcha(email_ string) code.Code {
 	}
 
 	return code.CodeSuccess
+}
+
+// GetProfile 获取当前用户信息（含部门/角色，权限前端展示用）
+func GetProfile(username string) (*model.User, bool) {
+	if ok, u := daoUser.IsExistUser(username); ok {
+		return u, true
+	}
+	return nil, false
+}
+
+// UpdateDept 设置当前用户所属部门（角色变更走数据库管理，不开放自助接口）
+func UpdateDept(username string, deptID int64) (*model.User, code.Code) {
+	ok, u := daoUser.UpdateUserDept(username, deptID)
+	if !ok {
+		return nil, code.CodeUserNotExist
+	}
+	return u, code.CodeSuccess
 }

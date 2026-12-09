@@ -40,3 +40,15 @@ func Register(username, email, password string) (*model.User, bool) {
 		return user, true
 	}
 }
+
+// UpdateUserDept 更新用户所属部门（权限过滤维度）
+func UpdateUserDept(username string, deptID int64) (bool, *model.User) {
+	u, err := mysql.GetUserByUsername(username)
+	if err != nil || u == nil {
+		return false, nil
+	}
+	if err := mysql.DB.Model(u).Update("dept_id", deptID).Error; err != nil {
+		return false, nil
+	}
+	return true, u
+}

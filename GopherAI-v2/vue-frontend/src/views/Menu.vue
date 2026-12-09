@@ -20,6 +20,13 @@
             <p>上传图片进行AI识别</p>
           </div>
         </el-card>
+        <el-card class="menu-item" @click="$router.push('/knowledge-base')">
+          <div class="card-content">
+            <el-icon size="48" color="#e6a23c"><Collection /></el-icon>
+            <h3>知识库问答</h3>
+            <p>文档接入 · 混合检索 · 引用溯源</p>
+          </div>
+        </el-card>
       </div>
     </el-main>
   </div>
@@ -28,13 +35,14 @@
 <script>
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ChatDotRound, Camera } from '@element-plus/icons-vue'
+import { ChatDotRound, Camera, Collection } from '@element-plus/icons-vue'
 
 export default {
   name: 'MenuView',
   components: {
     ChatDotRound,
-    Camera
+    Camera,
+    Collection
   },
   setup() {
     const router = useRouter()

@@ -32,5 +32,17 @@ func InitRouter() *gin.Engine {
 		FileRouter(FileGroup)
 	}
 
+	{
+		KBGroup := enterRouter.Group("/kb-base")
+		KBGroup.Use(jwt.Auth())
+		KnowledgeRouter(KBGroup)
+	}
+
+	{
+		UserGroup := enterRouter.Group("/user")
+		UserGroup.Use(jwt.Auth())
+		RegisterUserAuthRouter(UserGroup)
+	}
+
 	return r
 }

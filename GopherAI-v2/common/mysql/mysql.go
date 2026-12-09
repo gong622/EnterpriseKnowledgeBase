@@ -4,6 +4,7 @@ import (
 	"GopherAI/config"
 	"GopherAI/model"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -60,11 +61,26 @@ func InitMysql() error {
 }
 
 func migration() error {
-	return DB.AutoMigrate(
+	if err := DB.AutoMigrate(
 		new(model.User),
 		new(model.Session),
 		new(model.Message),
-	)
+		new(model.ChunkKeywordIndex),
+	); err != nil {
+		return err
+	}
+	// FULLTEXT ngram 索引：AutoMigrate 不支持 WITH PARSER 语法，需手工建（幂等）
+	return createFulltextIndex()
+}
+
+func createFulltextIndex() error {
+	err := DB.Exec(
+		"CREATE FULLTEXT INDEX ft_chunk_keyword_content ON chunk_keyword_index(content) WITH PARSER ngram",
+	).Error
+	if err != nil && strings.Contains(err.Error(), "Duplicate key name") {
+		return nil // 索引已存在
+	}
+	return err
 }
 
 func InsertUser(user *model.User) (*model.User, error) {

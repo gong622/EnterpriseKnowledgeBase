@@ -1,0 +1,37 @@
+services:
+  postgres:
+    # pgvector 官方镜像：PostgreSQL 16 + pgvector 扩展
+    image: pgvector/pgvector:pg16
+    container_name: gopherai-pgvector
+    environment:
+      POSTGRES_USER: gopherai
+      POSTGRES_PASSWORD: gopherai123
+      POSTGRES_DB: gopherai_kb
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gopherai -d gopherai_kb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql:
+    # 业务库（本机 3306 被其他项目占用，映射到 3307）
+    image: mysql:8.0
+    container_name: gopherai-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: GopherAI
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    restart: unless-stopped
+
+volumes:
+  pgvector_data:
+  mysql_data:

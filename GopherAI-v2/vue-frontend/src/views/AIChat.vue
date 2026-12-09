@@ -55,6 +55,21 @@
             <span v-if="message.meta && message.meta.status === 'streaming'" class="streaming-indicator"> ··</span>
           </div>
           <div class="message-content" v-html="renderMarkdown(message.content)"></div>
+          <!-- RAG 引用溯源卡片 -->
+          <div
+            v-if="message.role === 'assistant' && message.meta && message.meta.citations && message.meta.citations.length"
+            class="citation-card"
+          >
+            <div class="citation-title">📎 引用溯源（{{ message.meta.citations.length }} 条）</div>
+            <div v-for="c in message.meta.citations" :key="c.index" class="citation-item">
+              <div class="citation-head">
+                <span class="citation-badge">[{{ c.index }}]</span>
+                <span class="citation-source">{{ c.fileName || c.docId }} · 第 {{ c.pageNo }} 页</span>
+                <span class="citation-meta">{{ c.source }} · 相关度 {{ Math.round(c.score * 100) }}%</span>
+              </div>
+              <div class="citation-snippet">{{ c.content && c.content.length > 120 ? c.content.slice(0, 120) + '…' : c.content }}</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -373,38 +388,72 @@ export default {
             const trimmedLine = line.trim()
             if (!trimmedLine) continue
 
-            // 处理 SSE 格式：data: <content>
+            // 处理 SSE 格式：data: <json-event> 或旧版纯文本
             if (trimmedLine.startsWith('data:')) {
               const data = trimmedLine.slice(5).trim()
               console.log('[SSE] Received:', data) // 调试日志
 
-              if (data === '[DONE]') {
+              if (data === '[DONE]' || data === '{"type":"done"}') {
                 // 流结束
                 console.log('[SSE] Stream done')
                 loading.value = false
-                currentMessages.value[aiMessageIndex].meta = { status: 'done' }
+                currentMessages.value[aiMessageIndex].meta = {
+                  ...currentMessages.value[aiMessageIndex].meta,
+                  status: 'done'
+                }
                 currentMessages.value = [...currentMessages.value]
               } else if (data.startsWith('{')) {
-                // 尝试解析 JSON（如 sessionId）
+                // JSON 事件：session / citation / content
                 try {
                   const parsed = JSON.parse(data)
-                  if (parsed.sessionId) {
-                    const newSid = String(parsed.sessionId)
-                    console.log('[SSE] Session ID:', newSid)
-                    if (tempSession.value) {
-                      sessions.value[newSid] = {
-                        id: newSid,
-                        name: '新会话',
-                        messages: [...currentMessages.value]
+                  switch (parsed.type) {
+                    case 'session': {
+                      const newSid = String(parsed.sessionId)
+                      console.log('[SSE] Session ID:', newSid)
+                      if (tempSession.value) {
+                        sessions.value[newSid] = {
+                          id: newSid,
+                          name: '新会话',
+                          messages: [...currentMessages.value]
+                        }
+                        currentSessionId.value = newSid
+                        tempSession.value = false
                       }
-                      currentSessionId.value = newSid
-                      tempSession.value = false
+                      break
+                    }
+                    case 'citation': {
+                      // 引用溯源：挂在消息 meta 上，供前端展示引用卡片
+                      if (Array.isArray(parsed.citations) && parsed.citations.length > 0) {
+                        currentMessages.value[aiMessageIndex].meta = {
+                          ...currentMessages.value[aiMessageIndex].meta,
+                          citations: parsed.citations
+                        }
+                      }
+                      break
+                    }
+                    case 'content': {
+                      currentMessages.value[aiMessageIndex].content += parsed.data
+                      break
+                    }
+                    default: {
+                      // 兼容旧协议 {"sessionId": "..."}
+                      if (parsed.sessionId) {
+                        const newSid = String(parsed.sessionId)
+                        if (tempSession.value) {
+                          sessions.value[newSid] = {
+                            id: newSid,
+                            name: '新会话',
+                            messages: [...currentMessages.value]
+                          }
+                          currentSessionId.value = newSid
+                          tempSession.value = false
+                        }
+                      }
                     }
                   }
                 } catch (e) {
                   // 不是 JSON，当作普通文本处理
                   currentMessages.value[aiMessageIndex].content += data
-                  console.log('[SSE] Content updated:', currentMessages.value[aiMessageIndex].content.length)
                 }
               } else {
                 // 普通文本数据，直接追加
@@ -993,5 +1042,63 @@ export default {
   background: #ccc;
   box-shadow: none;
   cursor: not-allowed;
+}
+
+/* RAG 引用溯源卡片 */
+.citation-card {
+  margin-top: 10px;
+  background: rgba(64, 158, 255, 0.08);
+  border: 1px solid rgba(64, 158, 255, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.citation-title {
+  font-weight: 600;
+  color: #409eff;
+  margin-bottom: 8px;
+}
+
+.citation-item {
+  padding: 6px 0;
+  border-top: 1px dashed rgba(64, 158, 255, 0.2);
+}
+
+.citation-item:first-of-type {
+  border-top: none;
+}
+
+.citation-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.citation-badge {
+  background: #409eff;
+  color: #fff;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.citation-source {
+  color: #303133;
+  font-weight: 500;
+}
+
+.citation-meta {
+  color: #909399;
+  font-size: 11px;
+  margin-left: auto;
+}
+
+.citation-snippet {
+  margin-top: 4px;
+  color: #606266;
+  line-height: 1.5;
+  word-break: break-all;
 }
 </style>

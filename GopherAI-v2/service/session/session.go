@@ -3,9 +3,11 @@ package session
 import (
 	"GopherAI/common/aihelper"
 	"GopherAI/common/code"
+	"GopherAI/common/rag"
 	"GopherAI/dao/session"
 	"GopherAI/model"
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 
@@ -92,7 +94,7 @@ func StreamMessageToExistingSession(userName string, sessionID string, userQuest
 	manager := aihelper.GetGlobalManager()
 	config := map[string]interface{}{
 		"apiKey":   "your-api-key", // TODO: 从配置中获取
-		"username": userName,       // 用于 RAG 模型获取用户文档
+		"username": userName,       // 用于 RAG 模型获取用户知识库
 	}
 	helper, err := manager.GetOrCreateAIHelper(userName, sessionID, modelType, config)
 	if err != nil {
@@ -100,17 +102,32 @@ func StreamMessageToExistingSession(userName string, sessionID string, userQuest
 		return code.AIModelFail
 	}
 
-	cb := func(msg string) {
-		// 直接发送数据，不转义
-		// SSE 格式：data: <content>\n\n
-		log.Printf("[SSE] Sending chunk: %s (len=%d)\n", msg, len(msg))
-		_, err := writer.Write([]byte("data: " + msg + "\n\n"))
+	// SSE JSON 事件协议：
+	// data: {"type":"session","sessionId":"..."}   （仅新建会话时由 controller 下发）
+	// data: {"type":"citation","citations":[...]}  （引用溯源，内容输出前下发）
+	// data: {"type":"content","data":"chunk"}      （正文增量）
+	// data: {"type":"done"}                        （流结束）
+	writeEvent := func(ev sseEvent) {
+		payload, err := json.Marshal(ev)
 		if err != nil {
+			log.Println("[SSE] marshal event error:", err)
+			return
+		}
+		if _, err := writer.Write([]byte("data: " + string(payload) + "\n\n")); err != nil {
 			log.Println("[SSE] Write error:", err)
 			return
 		}
-		flusher.Flush() //  每次必须 flush
-		log.Println("[SSE] Flushed")
+		flusher.Flush()
+	}
+
+	// 注册引用回调：检索完成后先发 citation 事件
+	helper.SetCitationCallback(func(citations []rag.Citation) {
+		writeEvent(sseEvent{Type: "citation", Citations: citations})
+	})
+
+	cb := func(msg string) {
+		log.Printf("[SSE] Sending chunk: %s (len=%d)\n", msg, len(msg))
+		writeEvent(sseEvent{Type: "content", Data: msg})
 	}
 
 	_, err_ := helper.StreamResponse(userName, ctx, cb, userQuestion)
@@ -119,14 +136,17 @@ func StreamMessageToExistingSession(userName string, sessionID string, userQuest
 		return code.AIModelFail
 	}
 
-	_, err = writer.Write([]byte("data: [DONE]\n\n"))
-	if err != nil {
-		log.Println("StreamMessageToExistingSession write DONE error:", err)
-		return code.AIModelFail
-	}
-	flusher.Flush()
+	writeEvent(sseEvent{Type: "done"})
 
 	return code.CodeSuccess
+}
+
+// sseEvent SSE JSON 事件载体
+type sseEvent struct {
+	Type      string           `json:"type"`
+	Data      string           `json:"data,omitempty"`
+	SessionID string           `json:"sessionId,omitempty"`
+	Citations []rag.Citation   `json:"citations,omitempty"`
 }
 
 func CreateStreamSessionAndSendMessage(userName string, userQuestion string, modelType string, writer http.ResponseWriter) (string, code.Code) {
@@ -178,12 +198,12 @@ func GetChatHistory(userName string, sessionID string) ([]model.History, code.Co
 	messages := helper.GetMessages()
 	history := make([]model.History, 0, len(messages))
 
-	// 转换消息为历史格式（根据消息顺序或内容判断用户/AI消息）
-	for i, msg := range messages {
-		isUser := i%2 == 0
+	// 转换消息为历史格式（使用消息的真实角色标记，AI 回答附带引用留痕）
+	for _, msg := range messages {
 		history = append(history, model.History{
-			IsUser:  isUser,
-			Content: msg.Content,
+			IsUser:    msg.IsUser,
+			Content:   msg.Content,
+			Citations: msg.Citations,
 		})
 	}
 

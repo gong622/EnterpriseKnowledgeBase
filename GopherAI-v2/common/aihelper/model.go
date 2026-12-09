@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/cloudwego/eino-ext/components/model/ollama"
 	"github.com/cloudwego/eino-ext/components/model/openai"
@@ -141,7 +142,17 @@ func (o *OllamaModel) GetModelType() string { return "4" }
 // =================== RAG 实现 ===================
 type AliRAGModel struct {
 	llm      model.ToolCallingChatModel
-	username string // 用于获取用户的文档
+	username string // 用于圈定可见知识库范围
+
+	// 混合检索管道（懒加载，每个模型实例只创建一次）
+	pipeline    *rag.Pipeline
+	pipelineMu  sync.Mutex
+	pipelineErr error
+
+	// 引用溯源：检索结果缓存 + SSE 回调
+	citationsMu sync.Mutex
+	citations   []rag.Citation
+	onCitations func([]rag.Citation)
 }
 
 func NewAliRAGModel(ctx context.Context, username string) (*AliRAGModel, error) {
@@ -164,93 +175,118 @@ func NewAliRAGModel(ctx context.Context, username string) (*AliRAGModel, error) 
 	}, nil
 }
 
-func (o *AliRAGModel) GenerateResponse(ctx context.Context, messages []*schema.Message) (*schema.Message, error) {
-	// 1. 创建 RAG 查询器
-	ragQuery, err := rag.NewRAGQuery(ctx, o.username)
-	if err != nil {
-		log.Printf("Failed to create RAG query (user may not have uploaded file): %v", err)
-		// 如果用户没有上传文件，直接使用原始问题
-		resp, err := o.llm.Generate(ctx, messages)
-		if err != nil {
-			return nil, fmt.Errorf("ali rag generate failed: %v", err)
-		}
-		return resp, nil
-	}
+// SetCitationCallback 注册引用回调：检索完成后、内容输出前触发一次
+func (o *AliRAGModel) SetCitationCallback(cb func([]rag.Citation)) {
+	o.citationsMu.Lock()
+	defer o.citationsMu.Unlock()
+	o.onCitations = cb
+}
 
-	// 2. 获取用户最后一条消息作为查询
+// GetCitations 获取最近一次检索的引用列表
+func (o *AliRAGModel) GetCitations() []rag.Citation {
+	o.citationsMu.Lock()
+	defer o.citationsMu.Unlock()
+	return o.citations
+}
+
+// getPipeline 懒加载检索管道
+func (o *AliRAGModel) getPipeline(ctx context.Context) (*rag.Pipeline, error) {
+	o.pipelineMu.Lock()
+	defer o.pipelineMu.Unlock()
+	if o.pipeline == nil && o.pipelineErr == nil {
+		o.pipeline, o.pipelineErr = rag.NewPipeline(ctx)
+	}
+	return o.pipeline, o.pipelineErr
+}
+
+// retrieve 混合检索；用户没有任何可见范围时返回 hasKB=false 走纯对话
+func (o *AliRAGModel) retrieve(ctx context.Context, query string) ([]rag.Citation, bool, error) {
+	scope, err := rag.UserVisibleScope(o.username)
+	if err != nil {
+		log.Printf("[rag] load visible scope failed: %v", err)
+		return nil, false, nil
+	}
+	if scope.Empty() {
+		return nil, false, nil
+	}
+	p, err := o.getPipeline(ctx)
+	if err != nil {
+		return nil, true, err
+	}
+	citations, err := p.Retrieve(ctx, query, scope)
+	if err != nil {
+		return nil, true, err
+	}
+	return citations, true, nil
+}
+
+func (o *AliRAGModel) generateWithCitations(ctx context.Context, messages []*schema.Message, citations []rag.Citation) (*schema.Message, error) {
 	if len(messages) == 0 {
 		return nil, fmt.Errorf("no messages provided")
 	}
-	lastMessage := messages[len(messages)-1]
-	query := lastMessage.Content
-
-	// 3. 检索相关文档
-	docs, err := ragQuery.RetrieveDocuments(ctx, query)
-	if err != nil {
-		log.Printf("Failed to retrieve documents: %v", err)
-		// 检索失败，使用原始问题
-		resp, err := o.llm.Generate(ctx, messages)
-		if err != nil {
-			return nil, fmt.Errorf("ali rag generate failed: %v", err)
-		}
-		return resp, nil
-	}
-
-	// 4. 构建包含检索结果的提示词
-	ragPrompt := rag.BuildRAGPrompt(query, docs)
-
-	// 5. 替换最后一条消息为 RAG 提示词
+	query := messages[len(messages)-1].Content
 	ragMessages := make([]*schema.Message, len(messages))
 	copy(ragMessages, messages)
 	ragMessages[len(ragMessages)-1] = &schema.Message{
 		Role:    schema.User,
-		Content: ragPrompt,
+		Content: rag.BuildCitedPrompt(query, citations),
 	}
+	return o.llm.Generate(ctx, ragMessages)
+}
 
-	// 6. 调用 LLM 生成回答
-	resp, err := o.llm.Generate(ctx, ragMessages)
-	if err != nil {
-		return nil, fmt.Errorf("ali rag generate failed: %v", err)
+func (o *AliRAGModel) GenerateResponse(ctx context.Context, messages []*schema.Message) (*schema.Message, error) {
+	if len(messages) == 0 {
+		return nil, fmt.Errorf("no messages provided")
 	}
-	return resp, nil
+	query := messages[len(messages)-1].Content
+
+	citations, hasKB, err := o.retrieve(ctx, query)
+	if err != nil {
+		log.Printf("[rag] retrieval failed, fallback to plain chat: %v", err)
+		citations, hasKB = nil, false
+	}
+	if !hasKB {
+		return o.llm.Generate(ctx, messages)
+	}
+	o.setCitations(citations)
+	return o.generateWithCitations(ctx, messages, citations)
+}
+
+func (o *AliRAGModel) setCitations(citations []rag.Citation) {
+	o.citationsMu.Lock()
+	o.citations = citations
+	cb := o.onCitations
+	o.citationsMu.Unlock()
+	if cb != nil && len(citations) > 0 {
+		cb(citations)
+	}
 }
 
 func (o *AliRAGModel) StreamResponse(ctx context.Context, messages []*schema.Message, cb StreamCallback) (string, error) {
-	// 1. 创建 RAG 查询器
-	ragQuery, err := rag.NewRAGQuery(ctx, o.username)
-	if err != nil {
-		log.Printf("Failed to create RAG query (user may not have uploaded file): %v", err)
-		// 如果用户没有上传文件，直接使用原始问题
-		return o.streamWithoutRAG(ctx, messages, cb)
-	}
-
-	// 2. 获取用户最后一条消息作为查询
 	if len(messages) == 0 {
 		return "", fmt.Errorf("no messages provided")
 	}
-	lastMessage := messages[len(messages)-1]
-	query := lastMessage.Content
+	query := messages[len(messages)-1].Content
 
-	// 3. 检索相关文档
-	docs, err := ragQuery.RetrieveDocuments(ctx, query)
+	citations, hasKB, err := o.retrieve(ctx, query)
 	if err != nil {
-		log.Printf("Failed to retrieve documents: %v", err)
-		// 检索失败，使用原始问题
+		log.Printf("[rag] retrieval failed, fallback to plain chat: %v", err)
+		citations, hasKB = nil, false
+	}
+	if !hasKB {
 		return o.streamWithoutRAG(ctx, messages, cb)
 	}
 
-	// 4. 构建包含检索结果的提示词
-	ragPrompt := rag.BuildRAGPrompt(query, docs)
+	// 先把引用通过回调下发（SSE citation 事件），再流式输出内容
+	o.setCitations(citations)
 
-	// 5. 替换最后一条消息为 RAG 提示词
 	ragMessages := make([]*schema.Message, len(messages))
 	copy(ragMessages, messages)
 	ragMessages[len(ragMessages)-1] = &schema.Message{
 		Role:    schema.User,
-		Content: ragPrompt,
+		Content: rag.BuildCitedPrompt(query, citations),
 	}
 
-	// 6. 流式调用 LLM
 	stream, err := o.llm.Stream(ctx, ragMessages)
 	if err != nil {
 		return "", fmt.Errorf("ali rag stream failed: %v", err)
@@ -258,7 +294,6 @@ func (o *AliRAGModel) StreamResponse(ctx context.Context, messages []*schema.Mes
 	defer stream.Close()
 
 	var fullResp strings.Builder
-
 	for {
 		msg, err := stream.Recv()
 		if err == io.EOF {
@@ -272,11 +307,10 @@ func (o *AliRAGModel) StreamResponse(ctx context.Context, messages []*schema.Mes
 			cb(msg.Content)
 		}
 	}
-
 	return fullResp.String(), nil
 }
 
-// streamWithoutRAG 当没有 RAG 文档时的流式响应
+// streamWithoutRAG 当没有可见知识库时的流式响应
 func (o *AliRAGModel) streamWithoutRAG(ctx context.Context, messages []*schema.Message, cb StreamCallback) (string, error) {
 	stream, err := o.llm.Stream(ctx, messages)
 	if err != nil {

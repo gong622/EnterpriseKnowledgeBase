@@ -1,0 +1,40 @@
+{"id": 1, "question": "出差住宿费用报销标准是多少？", "expectDoc": "差旅报销制度", "expectKeywords": ["500", "350"], "reference": "北上广深每晚 500 元上限，省会及其他城市每晚 350 元，超标自理。"}
+{"id": 2, "question": "机票报销有什么舱位要求？", "expectDoc": "差旅报销制度", "expectKeywords": ["经济舱"], "reference": "只能报经济舱，且需提前 3 天在 OA 审批。"}
+{"id": 3, "question": "差旅报销的审批流程是怎样的？", "expectDoc": "差旅报销制度", "expectKeywords": ["OA", "直属上级", "财务"], "reference": "OA 提交 -> 直属上级审批 -> 财务审核 -> 5 个工作日内打款。"}
+{"id": 4, "question": "报销发票有效期是多久？", "expectDoc": "差旅报销制度", "expectKeywords": ["3 个月"], "reference": "报销发票有效期不超过 3 个月。"}
+{"id": 5, "question": "出差餐饮补贴每天多少钱？", "expectDoc": "差旅报销制度", "expectKeywords": ["100"], "reference": "每天 100 元，无需发票。"}
+{"id": 6, "question": "差旅报销最晚什么时候提交？", "expectDoc": "差旅报销制度", "expectKeywords": ["30 天"], "reference": "出差结束后 30 天内提交。"}
+{"id": 7, "question": "财务审核通过后多久打款？", "expectDoc": "差旅报销制度", "expectKeywords": ["5 个工作日"], "reference": "审核通过后 5 个工作日内打款。"}
+{"id": 8, "question": "发票抬头开错了能报销吗？", "expectDoc": "差旅报销制度", "expectKeywords": ["抬头"], "reference": "发票抬头必须为公司全称且税号正确，否则不能报销。"}
+{"id": 9, "question": "超标住宿可以报销吗？", "expectDoc": "差旅报销制度", "expectKeywords": ["超标", "审批"], "reference": "超标部分自理，特殊情况需提前报部门总监审批。"}
+{"id": 10, "question": "重复报销会被怎么处理？", "expectDoc": "差旅报销制度", "expectKeywords": ["追回", "解除劳动合同"], "reference": "追回款项并视情节给予警告至解除劳动合同处分。"}
+{"id": 11, "question": "公司几点上班几点下班？", "expectDoc": "考勤与请假制度", "expectKeywords": ["9:00", "18:00"], "reference": "9:00-18:00，午休 1 小时。"}
+{"id": 12, "question": "每月迟到几次会扣款？", "expectDoc": "考勤与请假制度", "expectKeywords": ["3 次", "50"], "reference": "每月迟到 3 次以内不追责，超过后每次扣 50 元。"}
+{"id": 13, "question": "年假有多少天？", "expectDoc": "考勤与请假制度", "expectKeywords": ["5 天", "10 天", "15 天"], "reference": "按工龄 5/10/15 天三档。"}
+{"id": 14, "question": "病假需要什么证明？", "expectDoc": "考勤与请假制度", "expectKeywords": ["医院", "诊断证明"], "reference": "二级以上医院诊断证明。"}
+{"id": 15, "question": "事假最多可以请几天？", "expectDoc": "考勤与请假制度", "expectKeywords": ["5 天", "15 天"], "reference": "单次不超过 5 天，全年累计不超过 15 天，不带薪。"}
+{"id": 16, "question": "旷工多少天算严重违纪？", "expectDoc": "考勤与请假制度", "expectKeywords": ["3 天", "7 天"], "reference": "连续旷工 3 天或年累计 7 天视为严重违纪。"}
+{"id": 17, "question": "婚假有多少天？", "expectDoc": "考勤与请假制度", "expectKeywords": ["10 天"], "reference": "婚假 10 天，领证后 1 年内休完。"}
+{"id": 18, "question": "产假和陪产假分别多少天？", "expectDoc": "考勤与请假制度", "expectKeywords": ["158", "15"], "reference": "产假 158 天，陪产假 15 天。"}
+{"id": 19, "question": "年假可以攒到明年一起休吗？", "expectDoc": "考勤与请假制度", "expectKeywords": ["跨年", "不"], "reference": "年假当年有效，不跨年累积。"}
+{"id": 20, "question": "公司密码多久需要更换一次？", "expectDoc": "信息安全管理规定", "expectKeywords": ["90 天"], "reference": "每 90 天强制更换，且不得与最近 5 次重复。"}
+{"id": 21, "question": "密码复杂度有什么要求？", "expectDoc": "信息安全管理规定", "expectKeywords": ["12 位"], "reference": "不低于 12 位，含大小写字母、数字与特殊字符。"}
+{"id": 22, "question": "哪些系统必须开启双因素认证？", "expectDoc": "信息安全管理规定", "expectKeywords": ["代码仓库", "财务", "生产环境"], "reference": "代码仓库、财务系统、生产环境必须开启 2FA。"}
+{"id": 23, "question": "向外部发送客户数据需要什么审批？", "expectDoc": "信息安全管理规定", "expectKeywords": ["部门总监", "安全负责人"], "reference": "OA 数据外发审批，部门总监与安全负责人双重批准。"}
+{"id": 24, "question": "发现泄密事件多久内必须上报？", "expectDoc": "信息安全管理规定", "expectKeywords": ["1 小时"], "reference": "1 小时内报告安全负责人，24 小时内启动应急响应。"}
+{"id": 25, "question": "离职后还需要保密吗？", "expectDoc": "信息安全管理规定", "expectKeywords": ["2 年"], "reference": "离职后 2 年内对商业秘密仍有保密义务。"}
+{"id": 26, "question": "可以用自己的 U 盘拷贝公司文件吗？", "expectDoc": "信息安全管理规定", "expectKeywords": ["禁止", "登记"], "reference": "禁止个人 U 盘拷贝，移动存储需 IT 部登记加密。"}
+{"id": 27, "question": "5000 元以下的采购怎么审批？", "expectDoc": "采购管理流程", "expectKeywords": ["部门自主", "部门负责人"], "reference": "部门自主采购，部门负责人审批。"}
+{"id": 28, "question": "5 万以上的采购需要走什么流程？", "expectDoc": "采购管理流程", "expectKeywords": ["招投标"], "reference": "招投标流程，采购部、法务部、使用部门组成评审小组。"}
+{"id": 29, "question": "采购比价需要几家供应商？", "expectDoc": "采购管理流程", "expectKeywords": ["3 家"], "reference": "5000 元至 5 万元的采购须向至少 3 家供应商比价。"}
+{"id": 30, "question": "货物到货后多久要完成验收？", "expectDoc": "采购管理流程", "expectKeywords": ["5 个工作日"], "reference": "货到后 5 个工作日内由使用部门完成验收。"}
+{"id": 31, "question": "紧急采购可以事后补审批吗？", "expectDoc": "采购管理流程", "expectKeywords": ["3 个工作日", "补"], "reference": "可先采购后补审批，须 3 个工作日内补齐，每季度不超过 2 次。"}
+{"id": 32, "question": "供应商入库需要提供什么材料？", "expectDoc": "采购管理流程", "expectKeywords": ["营业执照", "资质"], "reference": "营业执照、资质证书，并通过采购部资质审核。"}
+{"id": 33, "question": "笔记本电脑几年可以换新？", "expectDoc": "IT设备管理办法", "expectKeywords": ["3 年"], "reference": "使用满 3 年可申请更换。"}
+{"id": 34, "question": "设备维修流程是怎样的？", "expectDoc": "IT设备管理办法", "expectKeywords": ["工单", "1 个工作日"], "reference": "IT 服务台提交工单，IT 部 1 个工作日内响应。"}
+{"id": 35, "question": "离职时设备丢失怎么办？", "expectDoc": "IT设备管理办法", "expectKeywords": ["赔偿", "折旧"], "reference": "按折旧价赔偿。"}
+{"id": 36, "question": "可以自己安装盗版软件吗？", "expectDoc": "IT设备管理办法", "expectKeywords": ["禁止", "统一部署"], "reference": "禁止安装盗版软件，办公软件由 IT 部统一部署。"}
+{"id": 37, "question": "设备坏了维修费用谁出？", "expectDoc": "IT设备管理办法", "expectKeywords": ["个人", "自然损耗"], "reference": "个人原因损坏个人承担，自然损耗公司承担。"}
+{"id": 38, "question": "出差坐高铁可以报销什么座位的票？", "expectDoc": "差旅报销制度", "expectKeywords": ["二等座"], "reference": "高铁/动车只能报二等座。"}
+{"id": 39, "question": "连续旷工几天公司可以解除劳动合同？", "expectDoc": "考勤与请假制度", "expectKeywords": ["3 天"], "reference": "连续旷工 3 天视为严重违纪。"}
+{"id": 40, "question": "公司对外发文件的安全审批流程和采购的比价要求分别是什么？", "expectDoc": "", "expectKeywords": ["安全负责人", "3 家"], "reference": "数据外发需部门总监与安全负责人双批；5000-5 万采购需 3 家比价。"}

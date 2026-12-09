@@ -3,11 +3,13 @@ package main
 import (
 	"GopherAI/common/aihelper"
 	"GopherAI/common/mysql"
+	"GopherAI/common/postgres"
 	"GopherAI/common/rabbitmq"
 	"GopherAI/common/redis"
 	"GopherAI/config"
 	"GopherAI/dao/message"
 	"GopherAI/router"
+	"GopherAI/service/knowledge"
 	"fmt"
 	"log"
 )
@@ -58,6 +60,12 @@ func main() {
 		log.Println("InitMysql error , " + err.Error())
 		return
 	}
+	//初始化postgres（知识库向量库 pgvector）
+	if err := postgres.InitPostgres(); err != nil {
+		log.Println("InitPostgres error , " + err.Error())
+		return
+	}
+	log.Println("postgres init success  ")
 	//初始化AIHelperManager
 	readDataFromDB()
 
@@ -66,6 +74,9 @@ func main() {
 	log.Println("redis init success  ")
 	rabbitmq.InitRabbitMQ()
 	log.Println("rabbitmq init success  ")
+
+	//启动知识库文档异步解析消费者
+	knowledge.StartParseConsumer()
 
 	err := StartServer(host, port) // 启动 HTTP 服务
 	if err != nil {

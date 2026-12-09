@@ -15,7 +15,7 @@ db = 0
 
 [mysqlConfig]
 host = "127.0.0.1"
-port = 3306
+port = 3307
 user = "root"
 password = "123456"
 databaseName = "GopherAI"
@@ -40,6 +40,30 @@ charset =  "utf8mb4"
   docDir = "./docs"
   baseUrl="https://dashscope.aliyuncs.com/compatible-mode/v1"
   dimension=1024
+
+  [postgresConfig]
+  host = "127.0.0.1"
+  port = 5432
+  user = "gopherai"
+  password = "gopherai123"
+  databaseName = "gopherai_kb"
+  sslMode = "disable"
+
+  [rerankConfig]
+  model = "gte-rerank-v2"
+  topN = 5
+  timeoutSeconds = 10
+  enabled = true
+
+  [ragPipelineConfig]
+  chunkStrategy = "fixed"
+  chunkSize = 512
+  chunkOverlap = 64
+  maxChunkSize = 1024
+  vectorTopK = 20
+  keywordTopK = 20
+  finalTopK = 5
+  rrfK = 60
 
   [voiceServiceConfig]
   voiceServiceApiKey = "baiduApiKey"

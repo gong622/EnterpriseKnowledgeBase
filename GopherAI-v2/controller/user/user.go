@@ -3,6 +3,7 @@ package user
 import (
 	"GopherAI/common/code"
 	"GopherAI/controller"
+	"GopherAI/model"
 	"GopherAI/service/user"
 	"net/http"
 
@@ -101,5 +102,48 @@ func HandleCaptcha(c *gin.Context) {
 	//匿名字段，其实本身res.Success()调用就是res.Response.Success()
 	//res.Response.Success()
 	res.Success()
+	c.JSON(http.StatusOK, res)
+}
+
+type (
+	ProfileResponse struct {
+		controller.Response
+		User *model.User `json:"user,omitempty"`
+	}
+	UpdateDeptRequest struct {
+		DeptID int64 `json:"deptId" binding:"required"`
+	}
+)
+
+// GetProfile 当前用户信息（部门/角色，权限演示用）
+func GetProfile(c *gin.Context) {
+	res := new(ProfileResponse)
+	username := c.GetString("userName")
+	u, ok := user.GetProfile(username)
+	if !ok {
+		c.JSON(http.StatusOK, res.CodeOf(code.CodeUserNotExist))
+		return
+	}
+	res.Success()
+	res.User = u
+	c.JSON(http.StatusOK, res)
+}
+
+// UpdateDept 设置当前用户所属部门（用于演示跨部门权限；真实系统应为管理员接口）
+func UpdateDept(c *gin.Context) {
+	res := new(ProfileResponse)
+	username := c.GetString("userName")
+	req := new(UpdateDeptRequest)
+	if err := c.ShouldBindJSON(req); err != nil {
+		c.JSON(http.StatusOK, res.CodeOf(code.CodeInvalidParams))
+		return
+	}
+	u, code_ := user.UpdateDept(username, req.DeptID)
+	if code_ != code.CodeSuccess {
+		c.JSON(http.StatusOK, res.CodeOf(code_))
+		return
+	}
+	res.Success()
+	res.User = u
 	c.JSON(http.StatusOK, res)
 }

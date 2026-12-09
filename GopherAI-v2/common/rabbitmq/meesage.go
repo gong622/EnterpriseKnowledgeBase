@@ -13,14 +13,16 @@ type MessageMQParam struct {
 	Content   string `json:"content"`
 	UserName  string `json:"user_name"`
 	IsUser    bool   `json:"is_user"`
+	Citations string `json:"citations,omitempty"` // AI 回答的引用溯源 JSON（留痕）
 }
 
-func GenerateMessageMQParam(sessionID string, content string, userName string, IsUser bool) []byte {
+func GenerateMessageMQParam(msg *model.Message) []byte {
 	param := MessageMQParam{
-		SessionID: sessionID,
-		Content:   content,
-		UserName:  userName,
-		IsUser:    IsUser,
+		SessionID: msg.SessionID,
+		Content:   msg.Content,
+		UserName:  msg.UserName,
+		IsUser:    msg.IsUser,
+		Citations: msg.Citations,
 	}
 	data, _ := json.Marshal(param)
 	return data
@@ -37,6 +39,7 @@ func MQMessage(msg *amqp.Delivery) error {
 		Content:   param.Content,
 		UserName:  param.UserName,
 		IsUser:    param.IsUser,
+		Citations: param.Citations,
 	}
 	//消费者异步插入到数据库中
 	message.CreateMessage(newMsg)

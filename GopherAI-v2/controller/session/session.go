@@ -106,8 +106,8 @@ func CreateStreamSessionAndSendMessage(c *gin.Context) {
 		return
 	}
 
-	// 先把 sessionId 通过 data 事件发送给前端，前端据此绑定当前会话，侧边栏即可出现新标签
-	c.Writer.WriteString(fmt.Sprintf("data: {\"sessionId\": \"%s\"}\n\n", sessionID))
+	// 先把 sessionId 通过 JSON 事件发送给前端，前端据此绑定当前会话，侧边栏即可出现新标签
+	c.Writer.WriteString(fmt.Sprintf("data: {\"type\":\"session\",\"sessionId\":\"%s\"}\n\n", sessionID))
 	c.Writer.Flush()
 
 	// 然后开始把本次回答进行流式发送（包含最后的 [DONE]）
