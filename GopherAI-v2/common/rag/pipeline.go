@@ -215,8 +215,7 @@ FROM chunk_keyword_index
 WHERE MATCH(content) AGAINST(? IN NATURAL LANGUAGE MODE)`
 	sql += permFilterSQL(scope, "kb_id", "doc_id", &args)
 	if len(opts.Strategies) > 0 {
-		sql += ` AND chunk_strategy IN (?)`
-		args = append(args, opts.Strategies)
+		sql += ` AND ` + expandINSQL("chunk_strategy", opts.Strategies, &args)
 	}
 	sql += ` ORDER BY score DESC LIMIT ?`
 	args = append(args, p.keywordTopK)
@@ -228,23 +227,37 @@ WHERE MATCH(content) AGAINST(? IN NATURAL LANGUAGE MODE)`
 	return hits, nil
 }
 
-// permFilterSQL 生成召回层权限过滤 SQL 片段：kb_id IN (?) OR doc_id IN (?)
-// 仅拼列名（常量），值全部走参数绑定
+// permFilterSQL 生成召回层权限过滤 SQL 片段：kb_id IN (?,?,...) OR doc_id IN (?,?,...)
+// 值全部走参数绑定；gorm Raw 不展开 IN slice，需手动生成占位符
 func permFilterSQL(scope VisibleScope, kbCol, docCol string, args *[]any) string {
 	conds := make([]string, 0, 2)
 	if len(scope.KBIDs) > 0 {
-		conds = append(conds, kbCol+" IN (?)")
-		*args = append(*args, scope.KBIDs)
+		conds = append(conds, expandINSQL(kbCol, scope.KBIDs, args))
 	}
 	if len(scope.DocIDs) > 0 {
-		conds = append(conds, docCol+" IN (?)")
-		*args = append(*args, scope.DocIDs)
+		conds = append(conds, expandINSQL(docCol, scope.DocIDs, args))
 	}
 	if len(conds) == 0 {
 		// 无可见范围：给恒假条件，保证不返回任何数据
 		return ` AND 1 = 0`
 	}
 	return ` AND (` + strings.Join(conds, " OR ") + `)`
+}
+
+// expandINSQL 生成 "col IN (?,?,...)" 并按序追加参数
+func expandINSQL(col string, values []string, args *[]any) string {
+	var sb strings.Builder
+	sb.WriteString(col)
+	sb.WriteString(" IN (")
+	for i, v := range values {
+		if i > 0 {
+			sb.WriteByte(',')
+		}
+		sb.WriteByte('?')
+		*args = append(*args, v)
+	}
+	sb.WriteByte(')')
+	return sb.String()
 }
 
 // fusedHit RRF 融合后的候选

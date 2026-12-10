@@ -143,20 +143,20 @@ func (r *Retriever) SearchByVector(ctx context.Context, queryVec Vector) ([]Retr
 
 func (r *Retriever) searchByVectorFiltered(ctx context.Context, queryVec Vector, kbIDs, docIDs, strategies []string) ([]RetrievalResult, error) {
 	literal := VectorLiteral(queryVec)
-	args := []any{literal, literal}
 	sql := `
 SELECT id, doc_id, kb_id, chunk_index, content, page_no, chunk_strategy,
        embedding <=> ?::vector AS distance
 FROM chunks`
+	// SELECT 中的 ?::vector 占位符对应 literal；
+	// ORDER BY 的第二个 literal 与 topK 在 WHERE 条件拼完后统一追加
+	args := []any{literal}
 	// 权限范围条件（OR 关系）
 	permConds := make([]string, 0, 2)
 	if len(kbIDs) > 0 {
-		permConds = append(permConds, "kb_id IN (?)")
-		args = append(args, kbIDs)
+		permConds = append(permConds, expandIN("kb_id", kbIDs, &args))
 	}
 	if len(docIDs) > 0 {
-		permConds = append(permConds, "doc_id IN (?)")
-		args = append(args, docIDs)
+		permConds = append(permConds, expandIN("doc_id", docIDs, &args))
 	}
 	// 策略过滤条件（与权限范围 AND 关系）
 	var whereParts []string
@@ -164,8 +164,7 @@ FROM chunks`
 		whereParts = append(whereParts, "("+strings.Join(permConds, " OR ")+")")
 	}
 	if len(strategies) > 0 {
-		whereParts = append(whereParts, "chunk_strategy IN (?)")
-		args = append(args, strategies)
+		whereParts = append(whereParts, expandIN("chunk_strategy", strategies, &args))
 	}
 	if len(whereParts) > 0 {
 		sql += `
@@ -185,4 +184,24 @@ LIMIT ?`
 		rows[i].Score = 1 - rows[i].Distance
 	}
 	return rows, nil
+}
+
+// expandIN 生成 "col IN (?,?,...)" 片段并按序平铺参数
+// gorm Raw 不做 IN slice 展开，必须手动展开占位符（GORM 会把 ? 转写为 $n）
+func expandIN(col string, values []string, args *[]any) string {
+	if len(values) == 0 {
+		return "1 = 0"
+	}
+	var sb strings.Builder
+	sb.WriteString(col)
+	sb.WriteString(" IN (")
+	for i, v := range values {
+		if i > 0 {
+			sb.WriteByte(',')
+		}
+		sb.WriteByte('?')
+		*args = append(*args, v)
+	}
+	sb.WriteByte(')')
+	return sb.String()
 }

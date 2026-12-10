@@ -28,7 +28,7 @@ charset =  "utf8mb4"
  key= "GopherAI-v1"
 
  [rabbitmqConfig]
-  host= "rabbitmq"
+  host= "127.0.0.1"
   port= 5672
   username= "root"
   password= "123456"
@@ -36,7 +36,7 @@ charset =  "utf8mb4"
 
  [ragModelConfig]
   embeddingModel= "text-embedding-v4"
-  chatModelName="qwen-turbo"
+  chatModelName="qwen4-max"
   docDir = "./docs"
   baseUrl="https://dashscope.aliyuncs.com/compatible-mode/v1"
   dimension=1024

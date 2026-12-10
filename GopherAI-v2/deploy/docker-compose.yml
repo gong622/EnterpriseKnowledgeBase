@@ -32,6 +32,18 @@ services:
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     restart: unless-stopped
 
+  rabbitmq:
+    # 消息队列：消息异步落库 + 文档异步解析
+    image: rabbitmq:3-management
+    container_name: gopherai-rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: root
+      RABBITMQ_DEFAULT_PASS: "123456"
+    restart: unless-stopped
+
 volumes:
   pgvector_data:
   mysql_data:
